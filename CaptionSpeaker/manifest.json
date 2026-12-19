@@ -22,8 +22,12 @@
   ],
   "permissions": [
     "storage",
+    "offscreen",
 	"webRequest"
   ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
   "action": {
     "default_title": "__MSG_PageActionDefaultTitle__",
     "default_icon": {

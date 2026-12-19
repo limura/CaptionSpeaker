@@ -1,4 +1,14 @@
 {
+  "ChibiEngineLabel": { "message": "朗读引擎" },
+  "ChibiEngineBrowser": { "message": "浏览器语音" },
+  "ChibiVoiceLabel": { "message": "chibi-tts 语音" },
+  "ChibiManage": { "message": "管理模型" },
+  "ChibiUnavailable": { "message": "此浏览器无法使用 chibi-tts。" },
+  "ChibiAssetsMissing": { "message": "缺少 chibi-tts 资源。请参阅构建说明。" },
+  "ChibiVoiceMissing": { "message": "请选择可用的 chibi-tts 语音。" },
+  "ChibiSpeechFailed": { "message": "chibi-tts 无法朗读此文本。" },
+  "ChibiSample": { "message": "こんにちは。今日はいい天気ですね。" },
+  "ChibiPreviewPlaying": { "message": "正在试听" },
   "appDescription": {
     "message": "CaptionSpeaker是chrome扩展程序，可让您通过说出youtube上设置的字幕来收听指定语言的字幕。"
   },

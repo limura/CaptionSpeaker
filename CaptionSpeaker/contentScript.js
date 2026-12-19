@@ -21,6 +21,10 @@ const state = {
   lastSubtitleClickVideoId: undefined,       // timedtext 収集で字幕ボタンを押した動画ID
   paused: false,                             // プレイヤーが一時停止中かどうか
   pauseTime: undefined,                      // 一時停止した時点の再生位置(秒)
+  chibiJobs: new Map(),
+  chibiSequence: 0,
+  chibiGeneration: 0,
+  chibiError: undefined,
 };
 
 // デバッグ用ログ。既定では無効。(F-5)
@@ -48,8 +52,8 @@ const WATCH_URL_PREFIX = "https://www.youtube.com/watch?";
 const LIVE_URL_PREFIX = "https://www.youtube.com/live/";
 const EMBED_URL_PREFIX = "https://www.youtube.com/embed/";
 
-const CAPTION_FETCH_STORAGE_KEYS = ["isEnabled", "isDisableSpeechIfSameLocaleVideo", "isSpeechWithoutSyncEnabled"];
-const VIDEO_TIME_CHECK_STORAGE_KEYS = ["isEnabled", "isDisableSpeechIfChaptionDisabled", "lang", "voice", "pitch", "rate", "volume", "isStopIfNewSpeech", "isDisableSpeechEmbeddedSite", "isOverrideOriginalVolumeEnabled", "overrideOriginalVolumeMagnification", "isSpeechWithoutSyncEnabled"];
+const CAPTION_FETCH_STORAGE_KEYS = ["isEnabled", "isDisableSpeechIfSameLocaleVideo", "isSpeechWithoutSyncEnabled", "speechEngine"];
+const VIDEO_TIME_CHECK_STORAGE_KEYS = ["isEnabled", "isDisableSpeechIfChaptionDisabled", "lang", "voice", "pitch", "rate", "volume", "isStopIfNewSpeech", "isDisableSpeechEmbeddedSite", "isOverrideOriginalVolumeEnabled", "overrideOriginalVolumeMagnification", "isSpeechWithoutSyncEnabled", "speechEngine", "chibiVoice"];
 
 function getFirstSnapshotNode(xpath, contextNode = document){
   return document.evaluate(xpath, contextNode, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null).snapshotItem(0);
@@ -155,8 +159,64 @@ function startSpeech(speechSynthesis, utt) {
   speechSynthesis.speak(utt);
 }
 function stopSpeechWithSpeakCheck(speechSynthesis) {
+  stopChibiCaptions();
   if(location.href != state.speakTargetUrl) return;
   speechSynthesis.cancel()
+}
+
+function stopChibiCaptions(){
+  state.chibiGeneration++;
+  if (state.chibiJobs.size) {
+    sendChibiCaption({ action: 'stop' });
+    for (const id of state.chibiJobs.keys()) finishChibiCaption(id);
+  }
+  state.chibiError?.remove();
+  state.chibiError = undefined;
+}
+
+function sendChibiCaption(fields){
+  chrome.runtime.sendMessage({ type: 'CaptionChibiRequest', ...fields }).then(response => {
+    if (response?.error && fields.id !== undefined) finishChibiCaption(fields.id, response.error);
+  }).catch(error => {
+    if (fields.id !== undefined) finishChibiCaption(fields.id, error.message);
+  });
+}
+
+function finishChibiCaption(id, error){
+  const job = state.chibiJobs.get(id);
+  if (!job) return;
+  state.chibiJobs.delete(id);
+  job.volume?.onend?.();
+  if (error) {
+    state.chibiError ??= document.createElement('div');
+    state.chibiError.setAttribute('role', 'status');
+    state.chibiError.style.cssText = 'position:fixed;bottom:1rem;right:1rem;z-index:2147483647;background:#242424;color:white;padding:1em;max-width:28em';
+    state.chibiError.textContent = `${chrome.i18n.getMessage('ChibiSpeechFailed')} ${error}`;
+    if (!state.chibiError.isConnected) document.body.appendChild(state.chibiError);
+  }
+}
+
+function handleChibiCaptionState(message){
+  const job = state.chibiJobs.get(message.id);
+  if (!job) return;
+  if (message.state === 'paused') {
+    job.volume?.onend?.();
+    job.volume = undefined;
+    return;
+  }
+  if (message.state !== 'playing') {
+    finishChibiCaption(message.id, message.error);
+    return;
+  }
+  if (job.videoId !== GetVideoId()) {
+    stopChibiCaptions();
+    return;
+  }
+  state.chibiError?.remove();
+  if (!job.volume) {
+    job.volume = {};
+    attachVolumeRecoveryHandlers(job.volume, job.settings, job.video);
+  }
 }
 
 // 視聴ページに埋め込まれている ytInitialPlayerResponse(JSON) を DOM から読み取ります。
@@ -197,7 +257,7 @@ function IsYoutubeUrl(url){
 // fetch する前に youtube.com のURLかを確認し(SSRF対策。F-4)、一度取得を試みたURLは
 // excludeAccessUrlList に積んで二重取得を避けます。
 // fetch 失敗・HTTPエラー・JSONパース失敗はいずれも握り込んで undefined を返します。
-async function fetchYoutubeJson(url){
+async function fetchYoutubeJson(url, allowRefetch = false){
   if(!url){
     return undefined;
   }
@@ -205,12 +265,12 @@ async function fetchYoutubeJson(url){
     debugLog("CS: refuse to fetch non-youtube url:", url);
     return undefined;
   }
-  if(state.excludeAccessUrlList.includes(url)){
+  if(!allowRefetch && state.excludeAccessUrlList.includes(url)){
     return undefined;
   }
   let response;
   try {
-    state.excludeAccessUrlList.push(url);
+    if (!state.excludeAccessUrlList.includes(url)) state.excludeAccessUrlList.push(url);
     response = await fetch(url);
   }catch(error) {
     debugLog("CS: fetch failed. url:", url, "error:", error);
@@ -254,15 +314,20 @@ function updateCaptionFetchMetadata(playerResponse){
 }
 
 function shouldSkipCaptionFetchByLocale(storageResult){
-  return state.guessedOriginalCaptionLanguage == state.playLocale && storageResult?.isDisableSpeechIfSameLocaleVideo;
+  const locale = storageResult?.speechEngine === 'chibi' ? 'ja' : state.playLocale;
+  return state.guessedOriginalCaptionLanguage == locale && storageResult?.isDisableSpeechIfSameLocaleVideo;
 }
 
-async function FetchCaptionDataFromTimedText(videoId){
-  const url = await getTimedTextUrl(state.playLocale, videoId);
-  return fetchYoutubeJson(url);
+async function FetchCaptionDataFromTimedText(videoId, lang = state.playLocale, allowRefetch = false){
+  const url = await getTimedTextUrl(lang, videoId, allowRefetch);
+  return fetchYoutubeJson(url, allowRefetch);
 }
 
 function applyFetchedCaptionData(json, videoId){
+  if (state.currentVideoId !== videoId) {
+    state.prevSpeakTime = '';
+    state.prevCheckVideoTimeText = '';
+  }
   state.captionData = CaptionDataToTimeDict(json);
   state.currentVideoId = videoId;
 }
@@ -283,6 +348,7 @@ async function FetchCaptionData(isForceFetch = false){
   try {
     const videoId = GetVideoId();
     if(videoId == state.currentVideoId && !isForceFetch){return undefined;}
+    if (videoId !== state.currentVideoId) stopChibiCaptions();
     // 新しい動画になったので前の動画の長さを捨てる。(②)
     // player_response の取得に失敗して timedtext のみで字幕が取れた場合、
     // videoLengthSeconds が更新されず前の動画の値が残り、長さの違う動画では
@@ -300,7 +366,8 @@ async function FetchCaptionData(isForceFetch = false){
       return undefined;
     }
     // 字幕本文は timedtext 経路でのみ取得する(player 由来のURLは po_token 必須で取得できないため)。
-    const json = await FetchCaptionDataFromTimedText(videoId);
+    const json = await FetchCaptionDataFromTimedText(videoId, storageResult.speechEngine === 'chibi' ? 'ja' : state.playLocale, isForceFetch);
+    if (videoId !== GetVideoId()) return;
     if(json === undefined) {
       clearCaptionData();
       return undefined;
@@ -502,8 +569,21 @@ function buildCaptionSpeechText(captionData){
   return Object.values(captionData).reduce((acc, caption) => acc + " " + caption.segment, "");
 }
 
-function AddSpeechQueue(text, storageResult, videoElement){
+function AddSpeechQueue(text, storageResult, videoElement, whole = false){
   var textVoice = normalizeSpeechText(text);
+  if (storageResult.speechEngine === 'chibi') {
+    if (!textVoice.trim()) return;
+    const id = ++state.chibiSequence;
+    state.chibiJobs.set(id, { videoId: GetVideoId(), video: videoElement, settings: storageResult });
+    sendChibiCaption({
+      action: 'speak', id, text: textVoice, whole,
+      voiceId: storageResult.chibiVoice ?? 'mio',
+      rate: getVoiceParameter(storageResult.rate, 1.6),
+      volume: storageResult.volume ?? 1,
+      interrupt: Boolean(storageResult.isStopIfNewSpeech),
+    });
+    return;
+  }
   const utt = new SpeechSynthesisUtterance(textVoice);
   const setting = StorageResultToVoiceSettings(storageResult);
   applyVoiceSettingsToUtterance(utt, setting);
@@ -570,7 +650,10 @@ async function IsTargetUrl(){
 }
 
 async function SpeechAllWithoutSync() {
+  const chibiGeneration = state.chibiGeneration;
   const storageResult = await getStorageSync(VIDEO_TIME_CHECK_STORAGE_KEYS);
+  if (storageResult.speechEngine === 'chibi' &&
+      (chibiGeneration !== state.chibiGeneration || state.currentVideoId !== GetVideoId())) return;
   if(!IsTargetUrlWithOption(location.href, storageResult)){return;}
   if(!isSpeechEnabled(storageResult)){return;}
   let videoElement = getMainVideoElement();
@@ -588,7 +671,7 @@ async function SpeechAllWithoutSync() {
   }
   const textVoice = buildCaptionSpeechText(state.captionData);
   stopSpeechWithSpeakCheck(speechSynthesis);
-  AddSpeechQueue(textVoice, storageResult, videoElement);
+  AddSpeechQueue(textVoice, storageResult, videoElement, true);
 }
 
 function ensureOriginalVolume(videoElement){
@@ -633,6 +716,7 @@ function checkCurrentVideoTimeTexts(currentTime, loadGapSecond, storageResult, v
 
 // 再生位置を video object の .currentTime から取得して、発話が必要そうなら発話させます
 async function CheckVideoCurrentTime(loadGapSecond = 0.0){
+  const chibiGeneration = state.chibiGeneration;
   const storageResult = await getStorageSync(VIDEO_TIME_CHECK_STORAGE_KEYS);
   if(!shouldCheckCurrentVideo(storageResult)){return;}
   let videoElement = getMainVideoElement();
@@ -640,6 +724,8 @@ async function CheckVideoCurrentTime(loadGapSecond = 0.0){
     debugLog("CheckVideoCurrentTime videoElement is not found:", videoElement);
     return;
   }
+  if (storageResult.speechEngine === 'chibi' &&
+      (chibiGeneration !== state.chibiGeneration || state.currentVideoId !== GetVideoId())) return;
   ensureOriginalVolume(videoElement);
   const playbackState = getVideoPlaybackState(videoElement);
   if(!playbackState.isDurationKnown){return;}
@@ -689,7 +775,7 @@ async function doubleClickWithDelay(buttonElement) {
   await sleep(100);
 }
 
-async function getTimedTextUrl(lang, videoId) {
+async function getTimedTextUrl(lang, videoId, allowRefetch = false) {
   let filteredAccessUrlList = filterTimedTextAccessUrls(state.accessUrlList, videoId);
   if(filteredAccessUrlList.length <= 0) {
     if(shouldSkipTimedTextCollection(videoId)) {
@@ -714,7 +800,7 @@ async function getTimedTextUrl(lang, videoId) {
     }
   }
   // 現在 filteredAccessUrlList に保存されているURLのうち、最後の URL を取り出します。
-  let url = findLatestTimedTextUrl(filteredAccessUrlList, state.excludeAccessUrlList, videoId);
+  let url = findLatestTimedTextUrl(filteredAccessUrlList, allowRefetch ? [] : state.excludeAccessUrlList, videoId);
   if(url === undefined) {
     debugLog("CS: getTimedTextUrl return undefined. url not found.", "filteredAccessUrlList:", filteredAccessUrlList, "excludeAccessUrlList", state.excludeAccessUrlList, "accessUrlList", state.accessUrlList);
     return undefined;
@@ -746,6 +832,9 @@ chrome.runtime.onMessage.addListener(
     case "url_accessed":
       onUrlAccessed(message.url);
       break;
+    case "CaptionChibiState":
+      handleChibiCaptionState(message);
+      break;
     default:
       break;
     }
@@ -770,6 +859,7 @@ function videoTimeCheckTick(){
     // ここで取得をリトライすることで、条件が整い次第(広告終了後など)自動的に
     // 字幕取得・発話へ進めるようにする。取得成功までは currentVideoId が更新されないので
     // このリトライが続き、成功したら上の通常経路へ移る。
+    if (state.chibiJobs.size) stopChibiCaptions();
     UpdateCaptionData();
   }
   VideoTimeCheckTimerID = setTimeout(videoTimeCheckTick, 250);
@@ -808,7 +898,8 @@ function handleEnabledChange(isEnabled){
 }
 
 async function CheckPlayLocaleUpdate(){
-  const storageResult = await getStorageSync(["lang", "voice"]);
+  const storageResult = await getStorageSync(["lang", "voice", "speechEngine"]);
+  if (storageResult.speechEngine === 'chibi') return;
   const lang = storageResult.lang;
   const voice = findSelectedVoice(speechSynthesis.getVoices(), lang, storageResult.voice);
   if(!voice){ return; }
@@ -833,6 +924,7 @@ async function KickToplevelObserver(){
   const storageResult = await getStorageSync(["isSpeechWithoutSyncEnabled"]);
   ToplevelObserver = new MutationObserver((mutationList, observer) => {
     const videoId = GetVideoId();
+    if ([...state.chibiJobs.values()].some(job => job.videoId !== videoId)) stopChibiCaptions();
     IsTargetUrl().then((isTargetUrl)=>{
       if(isTargetUrl){
         if(videoId == state.currentVideoId){return;}
@@ -893,6 +985,13 @@ chrome.storage.onChanged.addListener((changes, namespace)=>{
       case "lang":
         UpdatePlayLocale(newValue);
         return;
+      case "speechEngine":
+        stopSpeechWithSpeakCheck(speechSynthesis);
+        CheckPlayLocaleUpdate().then(() => FetchCaptionData(true));
+        break;
+      case "chibiVoice":
+        stopChibiCaptions();
+        break;
       default:
         break;
     }
@@ -936,6 +1035,7 @@ const screenObserver = new MutationObserver(function (mutations) {
         return;
       }
       state.paused = true;
+      if (state.chibiJobs.size) sendChibiCaption({ action: 'pause' });
       if(speechSynthesis.speaking) {
         speechSynthesis.pause();
       }
@@ -952,9 +1052,12 @@ const screenObserver = new MutationObserver(function (mutations) {
       }
       else {
         speechSynthesis.resume();
+        if (state.chibiJobs.size) sendChibiCaption({ action: 'resume' });
       }
     }
   });
 });
 
 InitializeScreenObserver();
+
+window.addEventListener('pagehide', stopChibiCaptions);

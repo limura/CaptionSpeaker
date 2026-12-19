@@ -1,4 +1,14 @@
 {
+  "ChibiEngineLabel": { "message": "Speech engine" },
+  "ChibiEngineBrowser": { "message": "Browser voices" },
+  "ChibiVoiceLabel": { "message": "chibi-tts voice" },
+  "ChibiManage": { "message": "Manage models" },
+  "ChibiUnavailable": { "message": "chibi-tts is unavailable in this browser." },
+  "ChibiAssetsMissing": { "message": "The chibi-tts assets are missing. See the build instructions." },
+  "ChibiVoiceMissing": { "message": "Select an available chibi-tts voice." },
+  "ChibiSpeechFailed": { "message": "chibi-tts could not read the text." },
+  "ChibiSample": { "message": "こんにちは。今日はいい天気ですね。" },
+  "ChibiPreviewPlaying": { "message": "Previewing" },
   "appDescription": {
     "message": "CaptionSpeaker is a chrome extension that allows you to hear subtitles in a specified language when they are set on youtube."
   },

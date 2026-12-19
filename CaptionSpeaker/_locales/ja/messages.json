@@ -1,4 +1,14 @@
 {
+  "ChibiEngineLabel": { "message": "読み上げエンジン" },
+  "ChibiEngineBrowser": { "message": "ブラウザー音声" },
+  "ChibiVoiceLabel": { "message": "chibi-tts の話者" },
+  "ChibiManage": { "message": "モデル管理" },
+  "ChibiUnavailable": { "message": "この環境では chibi-tts を利用できません。" },
+  "ChibiAssetsMissing": { "message": "chibi-tts の資材がありません。ビルド手順を確認してください。" },
+  "ChibiVoiceMissing": { "message": "利用できる chibi-tts の話者を選択してください。" },
+  "ChibiSpeechFailed": { "message": "chibi-tts で読み上げられませんでした。" },
+  "ChibiSample": { "message": "こんにちは。今日はいい天気ですね。" },
+  "ChibiPreviewPlaying": { "message": "試聴中" },
   "appDescription": {
     "message": "Youtube に設定された字幕のうち、指定された言語の字幕があった場合に、それを発話させる事で耳から聞くことができるようにします。"
   },

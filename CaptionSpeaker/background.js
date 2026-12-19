@@ -56,9 +56,60 @@ function SettingsUpdated(){
   });
 }
 
+let chibiOpening;
+let chibiCommands = Promise.resolve();
+function queueChibiCommand(request) {
+  const result = chibiCommands.then(() => sendToChibi(request));
+  chibiCommands = result.catch(() => {});
+  return result;
+}
+async function sendToChibi(request) {
+  const path = 'chibiOffscreen.html';
+  if (!chibiOpening && request.action === 'speak') {
+    chibiOpening = (async () => {
+      if (!(await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length) {
+        await chrome.offscreen.createDocument({
+          url: path,
+          reasons: ['AUDIO_PLAYBACK', 'WORKERS'],
+          justification: 'ローカルで合成した字幕音声を再生します。',
+        });
+      }
+    })().finally(() => { chibiOpening = undefined; });
+  }
+  if (chibiOpening) {
+    await chibiOpening;
+  } else if (!(await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length) {
+    return { state: 'idle' };
+  }
+  return chrome.runtime.sendMessage({ ...request, target: 'captionOffscreen' });
+}
+
+chrome.tabs.onRemoved?.addListener(tabId => {
+  queueChibiCommand({ action: 'tabClosed', tabId }).catch(() => {});
+});
+
 chrome.runtime.onMessage.addListener(
   function(request, sender, sendResponse){
+    if (request.target === 'captionOffscreen') return;
     switch(request.type){
+    case "CaptionChibiRequest": {
+      if (!sender.tab?.id || !IsCaptionSender(sender.url)) return;
+      const { id: tabId } = sender.tab;
+      const { frameId, documentId } = sender;
+      const owner = { tabId, frameId, documentId, key: `${tabId}:${frameId}:${documentId ?? ''}` };
+      queueChibiCommand({ ...request, owner }).then(sendResponse, error => sendResponse({ error: error.message }));
+      return true;
+    }
+    case "CaptionChibiPreview":
+      if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return;
+      sendToChibi(request).then(sendResponse, error => sendResponse({ error: error.message }));
+      return true;
+    case "CaptionChibiState": {
+      if (sender.url !== chrome.runtime.getURL('chibiOffscreen.html')) return;
+      const { tabId, frameId, documentId } = request.owner;
+      chrome.tabs.sendMessage(tabId, request, documentId ? { documentId } : { frameId }).catch(() => {});
+      break;
+    }
     case "SettingsUpdated":
       SettingsUpdated();
       break;
@@ -69,6 +120,16 @@ chrome.runtime.onMessage.addListener(
     return true;
   }
 );
+
+function IsCaptionSender(url) {
+  try {
+    const parsed = new URL(url);
+    return ['https:', 'http:'].includes(parsed.protocol) &&
+      (parsed.hostname === 'youtube.com' || parsed.hostname.endsWith('.youtube.com'));
+  } catch {
+    return false;
+  }
+}
 
 chrome.commands.onCommand.addListener(function(command) {
   switch(command){

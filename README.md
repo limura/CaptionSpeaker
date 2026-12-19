@@ -4,6 +4,23 @@ Chrome webstore で[公開されています](https://chrome.google.com/webstore
 
 # 使い方
 
+## chibi-tts で日本語字幕を読み上げる
+
+設定の「読み上げエンジン」から `chibi-tts` を選び、話者を選択します。「Test」で試聴し、「Save」で保存してください。「ブラウザー音声」を選ぶと従来の音声を使えます。設定を移行していない場合もブラウザー音声が既定です。
+
+chibi-tts は Offscreen Document を利用できる Chrome 116 以降で選べます。
+
+chibi-tts は等倍の音声を合成し、再生時に Chrome のピッチ補正付き速度変更と音量設定を適用します。「新しく発話する時に前の発話を止める」がオフなら、読み上げに回った字幕を到着順にすべて読みます。字幕が続くと動画より遅れることがあります。オンなら、新しい字幕が来たときに現在の発話と待機中の字幕を取り消します。プレーヤーの一時停止から再開したときに再生位置が1秒を超えて変わっていれば、読み上げ中と待機中の字幕を取り消します。
+
+生成済みの `CaptionSpeaker/chibi/` がある場合は、Chrome で manifest のある内側の `CaptionSpeaker/` を読み込めます。すでに読み込み済みなら拡張機能カードの再読み込みボタン（⟳）を押して、YouTube のタブも再読み込みしてください。開発環境で資材を生成する場合は、[ChibiTTSForChrome](https://github.com/limura/ChibiTTSForChrome) を隣に置き、共通ライブラリのルートで次を実行します。
+
+```powershell
+npm.cmd ci
+node scripts/build.mjs --captionspeaker ../CaptionSpeaker/CaptionSpeaker
+```
+
+## 基本操作
+
 1. CaptionSpeaker のアイコンを右クリックして設定(オプション)を開き、話者設定を適切に設定してsaveする(標準設定では発話に失敗する場合があるので必ず行って下さい)
 2. Youtube で字幕を発話させたい動画を開く
 3. CaptionSpeaker のアイコンをクリックして字幕の発話を有効にする(緑色のアイコンになっていればONになっています)

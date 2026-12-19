@@ -28,6 +28,7 @@ function loadContentScriptEnvironment({ href = "https://www.youtube.com/watch?v=
     }
   };
 
+  const messages = [];
   const chrome = {
     storage: {
       sync: {
@@ -40,6 +41,7 @@ function loadContentScriptEnvironment({ href = "https://www.youtube.com/watch?v=
       }
     },
     runtime: {
+      async sendMessage(message) { messages.push(message); },
       onMessage: {
         addListener() {}
       }
@@ -151,6 +153,7 @@ module.exports = {
   LoadBooleanSettings,
   IsTargetUrl,
   attachVolumeRecoveryHandlers,
+  handleChibiCaptionState,
   doubleClickWithDelay,
   DOUBLE_CLICK_MAX_RETRY
 };`;
@@ -162,7 +165,8 @@ module.exports = {
     speech,
     mutationObservers,
     windowEventListeners,
-    fetchCalls
+    fetchCalls,
+    messages
   };
 }
 
@@ -837,6 +841,46 @@ test("CheckAndSpeech stays silent when there is no caption at the time", () => {
   loaded.exports.state.captionData = { "0:05": { segment: "hello" } };
   loaded.exports.CheckAndSpeech("0:09", {}, null);
   assert.equal(loaded.speech.speak.length, 0);
+});
+
+test("chibi-tts の同期モードはブラウザー音声と同じ開始時の補正区間を送る", () => {
+  const loaded = loadContentScriptEnvironment();
+  loaded.exports.state.captionData = {
+    "0:03": { segment: "古い字幕" },
+    "0:04": { segment: "前の字幕" },
+    "0:05": { segment: "現在の字幕" },
+  };
+  loaded.exports.checkCurrentVideoTimeTexts(5, 2, {
+    speechEngine: "chibi", chibiVoice: "yamato", rate: "1.5", volume: 0,
+  }, null);
+  assert.equal(loaded.speech.speak.length, 0);
+  assert.deepEqual(loaded.messages.map(message => message.text), ["古い字幕", "前の字幕", "現在の字幕"]);
+  assert.equal(loaded.messages[0].voiceId, "yamato");
+  assert.equal(loaded.messages[0].rate, "1.5");
+  assert.equal(loaded.messages[0].volume, 0);
+  assert.equal(loaded.messages[0].whole, false);
+});
+
+test("chibi-tts の音量変更は発話開始・一時停止・再開・停止だけに反応する", () => {
+  const loaded = loadContentScriptEnvironment();
+  const mod = loaded.exports;
+  const video = { volume: 0.8 };
+  mod.state.originalVolume = 0.8;
+  mod.AddSpeechQueue("字幕", {
+    speechEngine: "chibi", isOverrideOriginalVolumeEnabled: 1, overrideOriginalVolumeMagnification: 0.25,
+  }, video);
+  const [{ id }] = loaded.messages;
+  assert.equal(video.volume, 0.8);
+  mod.handleChibiCaptionState({ id, state: "playing" });
+  assert.equal(video.volume, 0.2);
+  mod.handleChibiCaptionState({ id, state: "paused" });
+  assert.equal(video.volume, 0.8);
+  mod.handleChibiCaptionState({ id, state: "playing" });
+  loaded.windowEventListeners.find(entry => entry.type === 'pagehide').handler();
+  assert.equal(video.volume, 0.8);
+  assert.equal(loaded.messages.at(-1).action, "stop");
+  mod.handleChibiCaptionState({ id, state: "finished" });
+  assert.equal(mod.state.overrideVolumeCount, 0);
 });
 
 test("CheckAndSpeech honors isDisableSpeechIfChaptionDisabled when captions are hidden", () => {

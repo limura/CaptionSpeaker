@@ -10,7 +10,7 @@ const BOOLEAN_SETTING_IDS = [
 ];
 // lang/voice/rate/overrideOriginalVolumeMagnification は読み込み時に個別処理が必要。
 const ALL_SETTING_KEYS = [
-  "lang", "voice", "pitch", "rate", "volume",
+  "lang", "voice", "pitch", "rate", "volume", "speechEngine", "chibiVoice",
   ...BOOLEAN_SETTING_IDS,
   "overrideOriginalVolumeMagnification",
 ];
@@ -160,7 +160,7 @@ function testButtonClicked(speechSynthesis, voices){
   speechSynthesis.speak(utterance);
 }
 
-function saveButtonClicked(voices, savedInformationElement){
+function saveButtonClicked(voices, savedInformationElement, engineSettings){
   let lang = getLang(voices);
   if(lang){
     chrome.storage.sync.set({"lang":lang});
@@ -174,6 +174,7 @@ function saveButtonClicked(voices, savedInformationElement){
     chrome.storage.sync.remove(["voice"]);
   }
   const values = {
+    ...engineSettings,
     "pitch": getPitch(),
     "rate": getRate(),
     "volume": getVolume(),
@@ -300,11 +301,14 @@ function init(){
   }));
 
   document.getElementById("voiceSelectorTest").onclick = function(){
+    if (window.chibiOptions?.preview()) return;
     testButtonClicked(speechSynthesis, voices);
   };
   let savedInformationElement = document.getElementById("savedInfomation");
   document.getElementById("save").onclick = function(){
-    saveButtonClicked(voices, savedInformationElement);
+    const engineSettings = window.chibiOptions?.settings();
+    if (engineSettings === false) return;
+    saveButtonClicked(voices, savedInformationElement, engineSettings);
   };
   document.getElementById("voiceSettingReset").onclick = clearSettings;
   initValueSliderWatcher("rate", "rateValue");
@@ -317,7 +321,7 @@ document.getElementById('configureShortcuts').onclick = function(e) {
   chrome.tabs.update({ url: 'chrome://extensions/shortcuts' });
 };
 
-const awaitVoices = new Promise(resolve => speechSynthesis.onvoiceschanged = resolve);
-awaitVoices.then(()=>{init();});
+document.addEventListener?.('DOMContentLoaded', init, { once: true });
+speechSynthesis.onvoiceschanged = init;
 
 localizeHtmlPage();
