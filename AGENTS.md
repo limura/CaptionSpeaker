@@ -15,7 +15,7 @@ CaptionSpeaker は、YouTube の字幕を Web Speech API（`speechSynthesis`）�
 ```sh
 npm test                                              # テスト全体を実行 (node --test)
 node --test --test-name-pattern="GetVideoId"          # 名前を指定して単一テストを実行
-./makeZip.sh                                           # ウェブストア提出用に CaptionSpeaker.zip を再生成
+sh makeZip.sh                                         # ウェブストア提出用に CaptionSpeaker-<バージョン>.zip を生成
 ```
 
 テストは Node 組み込みのテストランナーだけで動きます。依存パッケージはインストール不要です（`package.json` に依存関係はありません）。

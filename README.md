@@ -19,6 +19,8 @@ npm.cmd ci
 node scripts/build.mjs --captionspeaker ../CaptionSpeaker/CaptionSpeaker
 ```
 
+配布用 ZIP を作る場合は、共通ライブラリ側で `npm.cmd ci` を実行してから `python scripts/package-extension.py ../CaptionSpeaker` を実行します。標準モデルなどを生成・検証し、CaptionSpeaker リポジトリ直下に `CaptionSpeaker-<バージョン>.zip` を作成します。Python 3 が必要です。
+
 ## 基本操作
 
 1. CaptionSpeaker のアイコンを右クリックして設定(オプション)を開き、話者設定を適切に設定してsaveする(標準設定では発話に失敗する場合があるので必ず行って下さい)
@@ -145,6 +147,11 @@ node scripts/build.mjs --captionspeaker ../CaptionSpeaker/CaptionSpeaker
 
 ## Version 2.1.1 (2026/07)
 - 字幕取得のために字幕ボタンを自動でクリックする処理で、想定外の状況(読み込み遅延など)が続くとボタンを連打し続けてしまう可能性があった問題を修正(試行回数に上限を設定)
+
+## Version 2.2.0 (2026/12)
+- Chrome で YouTube の日本語字幕を chibi-tts で読み上げられるようにしました。従来のブラウザー音声も設定から選べます。
+- 標準の日本語音声を同梱しました。モデル管理で対応する GGUF を追加し、話者を試聴、改名、表示・非表示の切り替えができます。
+- chibi-tts の速度変更に Chrome のピッチ補正を使います。字幕を新しく読み始めるときの割り込み設定は従来どおりです。
 
 # 既知の問題
 
