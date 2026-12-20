@@ -12,14 +12,22 @@ chibi-tts は Offscreen Document を利用できる Chrome 116 以降で選べ�
 
 chibi-tts は等倍の音声を合成し、再生時に Chrome のピッチ補正付き速度変更と音量設定を適用します。「新しく発話する時に前の発話を止める」がオフなら、読み上げに回った字幕を到着順にすべて読みます。字幕が続くと動画より遅れることがあります。オンなら、新しい字幕が来たときに現在の発話と待機中の字幕を取り消します。プレーヤーの一時停止から再開したときに再生位置が1秒を超えて変わっていれば、読み上げ中と待機中の字幕を取り消します。
 
-生成済みの `CaptionSpeaker/chibi/` がある場合は、Chrome で manifest のある内側の `CaptionSpeaker/` を読み込めます。すでに読み込み済みなら拡張機能カードの再読み込みボタン（⟳）を押して、YouTube のタブも再読み込みしてください。開発環境で資材を生成する場合は、[ChibiTTSForChrome](https://github.com/limura/ChibiTTSForChrome) を隣に置き、共通ライブラリのルートで次を実行します。
+生成済みの `CaptionSpeaker/chibi/` がある場合は、Chrome で manifest のある内側の `CaptionSpeaker/` を読み込めます。すでに読み込み済みなら拡張機能カードの再読み込みボタン（⟳）を押して、YouTube のタブも再読み込みしてください。
 
-```powershell
-npm.cmd ci
+開発時は [ChibiTTSForChrome](https://github.com/limura/ChibiTTSForChrome) を隣に置き、[CHIBI_TTS_REVISION](CHIBI_TTS_REVISION) のコミットを使用します。chibi-runtime 0.2.0 の資材を macOS で準備するには、CaptionSpeaker のルートから次を実行します。
+
+```sh
+git -C ../ChibiTTSForChrome switch --detach "$(cat CHIBI_TTS_REVISION)"
+cd ../ChibiTTSForChrome
+npm ci
 node scripts/build.mjs --captionspeaker ../CaptionSpeaker/CaptionSpeaker
 ```
 
-配布用 ZIP を作る場合は、共通ライブラリ側で `npm.cmd ci` を実行してから `python scripts/package-extension.py ../CaptionSpeaker` を実行します。標準モデルなどを生成・検証し、CaptionSpeaker リポジトリ直下に `CaptionSpeaker-<バージョン>.zip` を作成します。Python 3 が必要です。
+Windows の PowerShell では、共通ライブラリのルートで固定コミットに切り替えて `npm.cmd ci` と同じ `node` コマンドを実行します。
+
+配布用 ZIP は資材の準備後に CaptionSpeaker のルートで `sh makeZip.sh` を実行して作ります。固定コミットを照合し、標準モデルなどを生成・検証して `CaptionSpeaker-<バージョン>.zip` を作成します。Python 3 が必要です。別の出力先は `--output` で指定できます。
+
+ストア公開済みの 2.2.0 を再生成する場合は、CaptionSpeaker の `2ee9d18` と共通ライブラリの `d9ba70d` を使用します。
 
 ## 基本操作
 
