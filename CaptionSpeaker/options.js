@@ -119,6 +119,28 @@ function getCheckboxFlag(id){
   return document.getElementById(id).checked ? 1 : 0;
 }
 
+// ブラウザー名ではなく、音量の代入が実際に反映されるかを判定する。
+function updateOriginalVideoVolumeAvailability(){
+  let supported = false;
+  try {
+    const video = document.createElement("video");
+    // WebKit は音量が実際には変わらない場合でも値を保持することがある。
+    // :volume-locked を優先し、疑似クラスのない環境でも読み戻しを試す。
+    let locked = false;
+    try { locked = video.matches(":volume-locked"); } catch (_) {}
+    if(!locked){
+      const sampleVolume = video.volume === 0.5 ? 0.25 : 0.5;
+      video.volume = sampleVolume;
+      supported = video.volume === sampleVolume;
+    }
+  } catch (_) {
+    // 音量の変更を許可しない環境では操作できないことを明示する。
+  }
+  document.getElementById("isOverrideOriginalVolumeEnabled").disabled = !supported;
+  document.getElementById("overrideOriginalVolumeMagnification").disabled = !supported;
+  document.getElementById("originalVideoVolumeUnavailable").hidden = supported;
+}
+
 function getOverrideOriginalVolumeMagnification(){
   return document.getElementById("overrideOriginalVolumeMagnification").value;
 }
@@ -178,10 +200,14 @@ function saveButtonClicked(voices, savedInformationElement, engineSettings){
     "pitch": getPitch(),
     "rate": getRate(),
     "volume": getVolume(),
-    "overrideOriginalVolumeMagnification": getOverrideOriginalVolumeMagnification(),
   };
   for(const id of BOOLEAN_SETTING_IDS){
+    // 音量変更非対応の端末から、同期された他の端末用設定を上書きしない。
+    if(id === "isOverrideOriginalVolumeEnabled" && document.getElementById(id).disabled) continue;
     values[id] = getCheckboxFlag(id);
+  }
+  if(!document.getElementById("overrideOriginalVolumeMagnification").disabled){
+    values.overrideOriginalVolumeMagnification = getOverrideOriginalVolumeMagnification();
   }
   chrome.storage.sync.set(values);
   chrome.runtime.sendMessage({"type": "SettingsUpdated"});
@@ -314,6 +340,7 @@ function init(){
   initValueSliderWatcher("rate", "rateValue");
   initRateMaxStrechExtension("rate", "rateValue", "isRateMaxStrech", "isRateMaxStrechWarningText");
   initValueSliderWatcher("overrideOriginalVolumeMagnification", "overrideOriginalVolumeMagnificationValue");
+  updateOriginalVideoVolumeAvailability();
   loadSettings(voices);
 };
 

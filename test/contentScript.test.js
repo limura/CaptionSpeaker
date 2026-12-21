@@ -1192,3 +1192,20 @@ test("attachVolumeRecoveryHandlers lowers the video volume and restores it on ut
   utt.onend(); // 発話終了 → カウント0 → 元の音量へ
   assert.equal(video.volume, 0.8);
 });
+
+test('unsupported video volume does not register a recovery callback or interrupt speech', () => {
+  for (const video of [
+    {volume:0.8,matches:()=>true},
+    {get volume(){return 0.8;},set volume(value){}},
+    {get volume(){return 0.8;},set volume(value){throw new Error('unsupported');}},
+  ]) {
+    const m=loadContentScriptEnvironment().exports;
+    m.state.originalVolume=0.8;
+    m.state.overrideVolumeCount=0;
+    const utt={};
+    m.attachVolumeRecoveryHandlers(utt,{isOverrideOriginalVolumeEnabled:true,overrideOriginalVolumeMagnification:0.25},video);
+    assert.equal(m.state.overrideVolumeCount,0);
+    assert.equal(utt.onend,undefined);
+    assert.equal(video.volume,0.8);
+  }
+});

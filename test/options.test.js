@@ -7,11 +7,12 @@ const vm = require("node:vm");
 // options.js を vm で読み込み、純粋な関数群と設定キーの定数を取り出して検証する。
 // options.js は読み込み時に getElementById / querySelectorAll / speechSynthesis に
 // 触れるため、それらを最小限モックしておく。
-function loadOptionsEnvironment({ elements, i18nMessages } = {}) {
+function loadOptionsEnvironment({ elements, i18nMessages, createElement, storageWrites = [] } = {}) {
   const codePath = path.join(__dirname, "..", "CaptionSpeaker", "options.js");
   const source = fs.readFileSync(codePath, "utf8");
 
   const document = {
+    createElement,
     getElementById(id) {
       if (elements && id in elements) {
         return elements[id];
@@ -26,7 +27,7 @@ function loadOptionsEnvironment({ elements, i18nMessages } = {}) {
 
   const chrome = {
     i18n: { getMessage(key) { return i18nMessages?.[key] ?? ""; } },
-    storage: { sync: { get() {}, set() {}, remove() {} } },
+    storage: { sync: { get() {}, set(values) { storageWrites.push(values); }, remove() {} } },
     runtime: { sendMessage() {} },
     tabs: { update() {} }
   };
@@ -63,7 +64,9 @@ module.exports = {
   getTestText,
   getLang,
   getVoice,
-  getCheckboxFlag
+  getCheckboxFlag,
+  updateOriginalVideoVolumeAvailability,
+  saveButtonClicked
 };`;
 
   vm.runInNewContext(wrapped, context, { filename: "options.js" });
@@ -170,3 +173,33 @@ test("getCheckboxFlag returns 1 for checked and 0 for unchecked", () => {
   const off = loadOptionsEnvironment({ elements: { isStopIfNewSpeech: { checked: false } } });
   assert.equal(off.getCheckboxFlag("isStopIfNewSpeech"), 0);
 });
+
+for (const [name, createElement, supported] of [
+  ['volumeを書き換えられる', () => ({volume:1}), true],
+  ['volume-lockedがtrueでもvolumeを書き換えられる', () => ({volume:1,matches:()=>true}), false],
+  ['volume-lockedがfalseでvolumeを書き換えられる', () => ({volume:1,matches:()=>false}), true],
+  ['volume-locked未対応でvolumeを書き換えられる', () => ({volume:1,matches(){throw new SyntaxError('unknown pseudo-class');}}), true],
+  ['volumeを無視する', () => ({get volume(){return 1;},set volume(value){}}), false],
+  ['volumeが例外になる', () => ({get volume(){return 1;},set volume(value){throw new Error('unsupported');}}), false],
+]) {
+  test('元動画音量設定: '+name,()=>{
+    const elements={
+      isOverrideOriginalVolumeEnabled:{checked:true},
+      overrideOriginalVolumeMagnification:{value:'0.3'},
+      originalVideoVolumeUnavailable:{hidden:true},
+      lang:{value:'DEFAULT'}, pitch:{value:'1'}, rate:{value:'3'}, volume:{value:'0.5'},
+    };
+    const storageWrites=[];
+    const m=loadOptionsEnvironment({elements,createElement,storageWrites});
+    m.updateOriginalVideoVolumeAvailability();
+    assert.equal(elements.isOverrideOriginalVolumeEnabled.disabled,!supported);
+    assert.equal(elements.overrideOriginalVolumeMagnification.disabled,!supported);
+    assert.equal(elements.originalVideoVolumeUnavailable.hidden,supported);
+    assert.equal(elements.isOverrideOriginalVolumeEnabled.checked,true);
+    m.saveButtonClicked([],{},{});const saved=storageWrites.at(-1);
+    assert.equal(saved.rate,'3');
+    assert.equal('isOverrideOriginalVolumeEnabled' in saved,supported);
+    assert.equal('overrideOriginalVolumeMagnification' in saved,supported);
+    if(supported){assert.equal(saved.isOverrideOriginalVolumeEnabled,1);assert.equal(saved.overrideOriginalVolumeMagnification,'0.3');}
+  });
+}

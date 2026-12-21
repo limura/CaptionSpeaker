@@ -1,5 +1,12 @@
 <html>
 <head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+#isOverrideOriginalVolumeEnabled:disabled + span,
+#overrideOriginalVolumeMagnification:disabled + #overrideOriginalVolumeMagnificationValue {
+  color: GrayText;
+}
+</style>
 </head>
 <body>
 <div data-i18n-text="OptionsPageAnnounceTitle"></div>
@@ -68,7 +75,8 @@ Speaker: <span id="langSelector">
 <label for="isSpeechWithoutSyncEnabled" style="cursor: pointer"><input type="checkbox" id="isSpeechWithoutSyncEnabled" name="isSpeechWithoutSyncEnabled" value="1"><span data-i18n-text="OptionsSpeechWithoutSyncEnabled"></span></label>
 </div>
 <div>
-<label for="isOverrideOriginalVolumeEnabled" style="cursor: pointer"><input type="checkbox" id="isOverrideOriginalVolumeEnabled" name="isOverrideOriginalVolumeEnabled" value="1"><span data-i18n-text="OptionsPageIsOverrideOriginalVolumeEnabled">発話中に元動画の音量を下げる(比率で指定します)</span></label>: <input type="range" name="overrideOriginalVolumeMagnification" id="overrideOriginalVolumeMagnification" min="0" max="1" step="0.01" value="1"/> <span id="overrideOriginalVolumeMagnificationValue">1</span>
+<label for="isOverrideOriginalVolumeEnabled" style="cursor: pointer"><input type="checkbox" id="isOverrideOriginalVolumeEnabled" aria-describedby="originalVideoVolumeUnavailable" name="isOverrideOriginalVolumeEnabled" value="1"><span data-i18n-text="OptionsPageIsOverrideOriginalVolumeEnabled">発話中に元動画の音量を下げる(比率で指定します)</span></label>: <input type="range" name="overrideOriginalVolumeMagnification" id="overrideOriginalVolumeMagnification" aria-describedby="originalVideoVolumeUnavailable" min="0" max="1" step="0.01" value="1"/> <span id="overrideOriginalVolumeMagnificationValue">1</span>
+<div id="originalVideoVolumeUnavailable" hidden role="status" data-i18n-text="OriginalVideoVolumeUnavailable">この端末では元動画の音量を変更できません</div>
 </div>
 <div>
 <button id="voiceSelectorTest">Test</button>

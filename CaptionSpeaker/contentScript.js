@@ -46,11 +46,8 @@ const YOUTUBE_UI_SELECTORS = {
   videoStreamSelector: ".video-stream"
 };
 
-// 読み上げ対象となる YouTube ページのURL接頭辞。
-const YOUTUBE_ORIGIN_PREFIX = "https://www.youtube.com/";
-const WATCH_URL_PREFIX = "https://www.youtube.com/watch?";
-const LIVE_URL_PREFIX = "https://www.youtube.com/live/";
-const EMBED_URL_PREFIX = "https://www.youtube.com/embed/";
+// PC版とモバイル版のYouTubeだけを字幕読み上げの対象にする。
+const YOUTUBE_PAGE_ORIGINS = new Set(["https://www.youtube.com", "https://m.youtube.com"]);
 
 const CAPTION_FETCH_STORAGE_KEYS = ["isEnabled", "isDisableSpeechIfSameLocaleVideo", "isSpeechWithoutSyncEnabled", "speechEngine"];
 const VIDEO_TIME_CHECK_STORAGE_KEYS = ["isEnabled", "isDisableSpeechIfChaptionDisabled", "lang", "voice", "pitch", "rate", "volume", "isStopIfNewSpeech", "isDisableSpeechEmbeddedSite", "isOverrideOriginalVolumeEnabled", "overrideOriginalVolumeMagnification", "isSpeechWithoutSyncEnabled", "speechEngine", "chibiVoice"];
@@ -75,25 +72,46 @@ function isSpeechEnabled(storageResult){
   return storageResult?.isEnabled || typeof storageResult?.isEnabled == "undefined";
 }
 
+function parseYoutubePageUrl(url) {
+  if (typeof url !== "string") return undefined;
+  try {
+    const parsed = new URL(url);
+    if (YOUTUBE_PAGE_ORIGINS.has(parsed.origin) && !parsed.username && !parsed.password) {
+      return parsed;
+    }
+  } catch { /* URLとして解釈できない場合は対象外 */ }
+  return undefined;
+}
+
+function parseYoutubeVideoUrl(url) {
+  const parsed = parseYoutubePageUrl(url);
+  if (!parsed) return undefined;
+  if (parsed.pathname === "/watch") {
+    const id = parsed.searchParams.get("v");
+    return id ? { id, embedded: false } : undefined;
+  }
+  if (!startsWithAny(parsed.pathname, ["/live/", "/embed/"])) return undefined;
+  const [, kind, id] = parsed.pathname.split("/");
+  return id ? { id, embedded: kind === "embed" } : undefined;
+}
+
+function timedTextVideoId(url) {
+  const parsed = parseYoutubePageUrl(url);
+  if (parsed?.pathname !== "/api/timedtext") return undefined;
+  return parsed.searchParams.get("v") || undefined;
+}
+
 function filterTimedTextAccessUrls(urlList, videoId) {
-  return urlList.filter((url) => url.includes(`/timedtext?v=${videoId}`));
+  return videoId ? urlList.filter(url => timedTextVideoId(url) === videoId) : [];
 }
 
 function findLatestTimedTextUrl(urlList, excludedUrls, videoId) {
-  let latestUrl = undefined;
-  for (const currentUrl of urlList) {
-    if (!currentUrl) {
-      continue;
-    }
-    if (excludedUrls.includes(currentUrl)) {
-      continue;
-    }
-    if (!currentUrl.includes(`/timedtext?v=${videoId}`)) {
-      continue;
-    }
-    latestUrl = currentUrl;
+  if (!videoId) return undefined;
+  for (let i = urlList.length - 1; i >= 0; i--) {
+    const url = urlList[i];
+    if (!excludedUrls.includes(url) && timedTextVideoId(url) === videoId) return url;
   }
-  return latestUrl;
+  return undefined;
 }
 
 function setTimedTextLanguage(url, lang) {
@@ -138,19 +156,7 @@ function getStorageSync(keys = null){
 }
 
 function GetVideoId(){
-  const videoIDMatched = window?.location?.href?.match(/\/watch\?v=([^&]*)/);
-  if(videoIDMatched && videoIDMatched.length > 0){
-    return videoIDMatched[1];
-  }
-  const embedIDMatched = window?.location?.href?.match(/\/embed\/([^?]*)/);
-  if(embedIDMatched && embedIDMatched.length > 0){
-    return embedIDMatched[1];
-  }
-  const liveIDMatched = window?.location?.href?.match(/\/live\/([^?]*)/);
-  if(liveIDMatched && liveIDMatched.length > 0){
-    return liveIDMatched[1];
-  }
-  return undefined;
+  return parseYoutubeVideoUrl(window.location.href)?.id;
 }
 
 // 発話を開始した事をURLで覚えておき、別のURLで起動した場合に誤動作で speechSynthesis.cancel() を呼ばないようにします。
@@ -175,6 +181,10 @@ function stopChibiCaptions(){
 }
 
 function sendChibiCaption(fields){
+  if (globalThis.CaptionSafariPlayback) {
+    globalThis.CaptionSafariPlayback.handle(fields, handleChibiCaptionState);
+    return;
+  }
   chrome.runtime.sendMessage({ type: 'CaptionChibiRequest', ...fields }).then(response => {
     if (response?.error && fields.id !== undefined) finishChibiCaption(fields.id, response.error);
   }).catch(error => {
@@ -518,13 +528,22 @@ function GetYtpVolumePanelValue(fallbackVolume){
 // 前の発話が止まった時の停止イベントよりも、
 // 新しく発話しようとして発話queueに詰める時の方が先に発生する、という事象が発生します。
 function volumeOverride(videoElement, originalVolume, targetVolumeMagnification){
+  const target = Math.min(Math.max(0, originalVolume * targetVolumeMagnification), 1);
+  // UIの判定に加えて実際の再生要素でも確認する。未対応セレクターは無視。
+  try { if(videoElement.matches(":volume-locked")) return false; } catch (_) {}
+  try {
+    videoElement.volume = target;
+    if(Math.abs(videoElement.volume - target) > 0.000001 || !Number.isFinite(videoElement.volume)) return false;
+  } catch (_) {
+    return false;
+  }
   state.overrideVolumeCount += 1;
-  videoElement.volume = Math.min(Math.max(0, originalVolume * targetVolumeMagnification), 1);
+  return true;
 }
 function volumeRecover(videoElement, originalVolume){
   state.overrideVolumeCount -= 1;
   if(state.overrideVolumeCount <= 0){
-    videoElement.volume = originalVolume;
+    try { videoElement.volume = originalVolume; } catch (_) {}
   }
 }
 
@@ -547,7 +566,7 @@ function attachVolumeRecoveryHandlers(utterance, storageResult, videoElement){
     return;
   }
   const targetVolume = GetYtpVolumePanelValue(state.originalVolume);
-  volumeOverride(videoElement, targetVolume, storageResult.overrideOriginalVolumeMagnification);
+  if(!volumeOverride(videoElement, targetVolume, storageResult.overrideOriginalVolumeMagnification)) return;
   const recoverFunc = () => {
     const targetVolume = GetYtpVolumePanelValue(state.originalVolume);
     volumeRecover(videoElement, targetVolume);
@@ -636,11 +655,8 @@ function startsWithAny(url, prefixes){
 
 function IsTargetUrlWithOption(url, storageResult){
   // watch / live は常に対象。embed(埋め込み)は設定で除外できる。
-  const prefixes = [WATCH_URL_PREFIX, LIVE_URL_PREFIX];
-  if(!storageResult.isDisableSpeechEmbeddedSite){
-    prefixes.push(EMBED_URL_PREFIX);
-  }
-  return startsWithAny(url, prefixes);
+  const video = parseYoutubeVideoUrl(url);
+  return !!video && (!video.embedded || !storageResult.isDisableSpeechEmbeddedSite);
 }
 
 async function IsTargetUrl(){
@@ -737,11 +753,11 @@ async function CheckVideoCurrentTime(loadGapSecond = 0.0){
   checkCurrentVideoTimeTexts(currentTime, loadGapSecond, storageResult, videoElement);
 }
 
-// "https://www.youtube.com/api/timedtext" で始まるURLがリクエストされた場合に貯めておきます。
+// PC版・モバイル版の /api/timedtext がリクエストされた場合にURLを貯めておきます。
 // これの、tlang=ja  の部分を書き換えることで自動翻訳のものが取り出せる事になります。
 // 取得済みのものは state.accessUrlList、以前の生成で取得済みのものは state.excludeAccessUrlList で覚えておきます。
 function onUrlAccessed(url) {
-  if(url.includes('https://www.youtube.com/api/timedtext') && (!state.excludeAccessUrlList.includes(url))){
+  if(timedTextVideoId(url) && !state.excludeAccessUrlList.includes(url)){
     state.accessUrlList.push(url);
   }
 }
@@ -948,8 +964,8 @@ async function KickToplevelObserver(){
   });
 }
 
-// www.youtube.com の時は toplevelobserver を仕掛けておかないと、画面遷移時に開始できない事があります。
-if(location.href.indexOf(YOUTUBE_ORIGIN_PREFIX) == 0){
+// PC版・モバイル版ともに、画面遷移時の読み上げ開始のため監視します。
+if(parseYoutubePageUrl(location.href)){
   (async ()=>{
     await CheckPlayLocaleUpdate();
     KickToplevelObserver();
@@ -969,7 +985,7 @@ chrome.storage.onChanged.addListener((changes, namespace)=>{
         FetchCaptionData(true);
         return;
       case "isDisableSpeechEmbeddedSite":
-        if(location.href.indexOf(EMBED_URL_PREFIX) == 0 && !newValue){
+        if(parseYoutubeVideoUrl(location.href)?.embedded && !newValue){
           StartVideoTimeChecker();
         }
         break;

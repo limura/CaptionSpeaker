@@ -56,6 +56,7 @@ function SettingsUpdated(){
   });
 }
 
+let safariAudioModule;
 let chibiOpening;
 let chibiCommands = Promise.resolve();
 function queueChibiCommand(request) {
@@ -85,12 +86,24 @@ async function sendToChibi(request) {
 }
 
 chrome.tabs.onRemoved?.addListener(tabId => {
-  queueChibiCommand({ action: 'tabClosed', tabId }).catch(() => {});
+  if (chrome.offscreen) queueChibiCommand({ action: 'tabClosed', tabId }).catch(() => {});
+  else safariAudioModule?.then(module => module.safariAudioTabClosed(tabId)).catch(() => {});
 });
 
 chrome.runtime.onMessage.addListener(
   function(request, sender, sendResponse){
-    if (request.target === 'captionOffscreen') return;
+    if (request.target === 'captionOffscreen' || request.type === 'CaptionSafariSuperseded') return;
+    if (request.type === 'CaptionSafariAudio') {
+      // 非永続の背景ページが再作成された時も、リスナー登録は同期的に行う。
+      if (chrome.runtime.getManifest?.().background?.page !== 'chibiSafariBackground.html') return;
+      safariAudioModule ??= import('./chibiSafariBackground.mjs').catch(error => {
+        safariAudioModule = undefined;
+        throw error;
+      });
+      safariAudioModule.then(module => module.handleSafariAudio(request, sender))
+        .then(sendResponse, error => sendResponse({error:error.message}));
+      return true;
+    }
     switch(request.type){
     case "CaptionChibiRequest": {
       if (!sender.tab?.id || !IsCaptionSender(sender.url)) return;
@@ -131,7 +144,7 @@ function IsCaptionSender(url) {
   }
 }
 
-chrome.commands.onCommand.addListener(function(command) {
+chrome.commands?.onCommand?.addListener(function(command) {
   switch(command){
   case "enableEvent":
     chrome.tabs.query({"active": true}, (tabs) => {
@@ -155,11 +168,27 @@ chrome.commands.onCommand.addListener(function(command) {
 function shouldOpenOptionsForLegacyData(data){
   return !("rate" in data) || typeof(data["rate"]) != "string" || Number(data["rate"]) <= 0 || Number(data["rate"]) > 10;
 }
-chrome.storage.sync.get(["rate"], (data)=>{
-  if(shouldOpenOptionsForLegacyData(data)){
-    chrome.runtime.openOptionsPage();
-  }
-});
+function openOptionsForLegacyData(){
+  chrome.storage.sync.get(["rate"], (data)=>{
+    if(shouldOpenOptionsForLegacyData(data)){
+      chrome.runtime.openOptionsPage();
+    }
+  });
+}
+// Safari の非永続ページが合成要求で再起動するたびに試聴中の設定画面を開き直さない。
+if (chrome.runtime.getManifest?.().background?.page === 'chibiSafariBackground.html') {
+  chrome.runtime.onInstalled?.addListener(openOptionsForLegacyData);
+} else {
+  openOptionsForLegacyData();
+}
+
+function isTimedTextRequest(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && !u.username && !u.password && !u.port &&
+      ['www.youtube.com','m.youtube.com'].includes(u.hostname) && u.pathname === '/api/timedtext';
+  } catch { return false; }
+}
 
 // そのタブから読み込まれたURLをcontent scriptに通知します。
 chrome.webRequest.onCompleted.addListener(
@@ -169,9 +198,7 @@ chrome.webRequest.onCompleted.addListener(
 
     // tabId -1 は拡張機能や非タブのリクエストなので除外
     if (tabId >= 0) {
-      if (!url.includes('https://www.youtube.com/api/timedtext')) {
-        return;
-      }
+      if (!isTimedTextRequest(url)) return;
       chrome.tabs.sendMessage(tabId, {
         type: "url_accessed",
         url: url
@@ -179,6 +206,6 @@ chrome.webRequest.onCompleted.addListener(
     }
   },
   {
-    urls: ["https://www.youtube.com/api/timedtext*"]
+    urls: ["https://www.youtube.com/api/timedtext*", "https://m.youtube.com/api/timedtext*"]
   }
 );

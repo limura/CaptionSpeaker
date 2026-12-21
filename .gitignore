@@ -4,3 +4,7 @@ CaptionSpeaker.zip
 .vscode
 /CaptionSpeaker/chibi/
 /CaptionSpeaker-*.zip
+
+/.safari-build*/
+
+/.safari-build-next/
