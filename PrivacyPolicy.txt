@@ -1,0 +1,83 @@
+# CaptionSpeaker プライバシーポリシー
+
+制定日：2026年12月22日
+
+# アプリによる情報の取扱い
+
+CaptionSpeaker は、Safari などのブラウザで表示している YouTube 動画の字幕を取得し、読み上げるために処理します。動画の識別情報及び字幕の取得に必要な情報は、字幕の提供元である YouTube に送信される場合があります。
+読み上げ対象の字幕は、開発者が管理する収集用サーバーに送信、保存しておりません。アプリの利用にあたりユーザ登録は不要であり、開発者による広告配信、利用状況の解析、広告目的でのトラッキングは行いません。
+
+chibi-tts による音声合成は端末内で行い、合成対象の文章や合成された音声を音声合成用の外部サーバーに送信しません。ブラウザの標準音声を利用する場合は、音声合成の処理方法や通信の有無はブラウザ、OS 及び選択した音声の提供元に依存します。
+
+# 外部サービスへの通信
+
+アプリの機能を利用するため、次の外部サービスに接続する場合があります。
+
+・YouTube の字幕の取得：YouTube / Google
+・音声カタログ、試聴音声及び音声モデルの取得：GitHub Pages
+・LexiBit-Yomi の辞書及びモデルの取得：Hugging Face
+
+これらの通信に伴って、接続先のサービスが IP アドレス、アクセス日時、リクエストに関する情報等を取得、保存する場合があります。例えば、GitHub Pages ではセキュリティ上の目的でアクセス元の IP アドレスを記録・保存すると公開されています。
+開発者はこれらの接続先のログを利用して、個々のユーザの行動を追跡したり、広告のために個人情報を利用したりすることはありません。接続先による情報の取扱い及び保持期間等については、各サービスのプライバシーポリシーをご確認ください。
+
+・Google / YouTube：https://policies.google.com/privacy
+・GitHub：https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
+・GitHub Pages のデータ収集：https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection
+・Hugging Face：https://huggingface.co/privacy
+
+# 設定等の保存及び削除
+
+読み上げの設定、取得した音声モデル及び辞書等は、ブラウザが提供する保存領域等に保存されます。ブラウザや OS の設定により、ブラウザが提供する同期機能を通じて設定が同期される場合があります。
+アプリの設定を初期化するか、ブラウザの拡張機能の管理機能等で保存データを削除できます。 取得した音声モデルや追加辞書は、対応する管理画面等から削除することもできます。拡張機能の無効化、ウェブサイトへのアクセス許可の取り消し、アンインストールは、ブラウザや OS の設定から行えます。
+外部サービスが保持する情報の削除等については、各サービスの方針に従って当該サービスにお問い合わせください。
+
+# お問い合わせ及びプライバシーポリシーの変更
+
+本アプリに関するお問い合わせは、以下の GitHub リポジトリをご利用ください。公開の Issues には、個人情報等を記入しないようご注意ください。
+https://github.com/limura/CaptionSpeaker
+
+開発者は適用される法令を遵守し、本ポリシーの内容を適宜見直します。最新のプライバシーポリシーは以下の URL で公開します。
+https://raw.githubusercontent.com/limura/CaptionSpeaker/master/PrivacyPolicy.txt
+
+---
+
+# CaptionSpeaker Privacy Policy
+
+Effective date: December 22, 2026
+
+# How the App Handles Information
+
+CaptionSpeaker obtains and processes captions from YouTube videos displayed in Safari or other browsers in order to read them aloud. Video identifiers and information needed to retrieve captions may be sent to YouTube, the caption provider.
+The captions being read aloud are not sent to or stored on a data collection server operated by the developer. No user registration is required to use the app. The developer does not serve ads, collect usage analytics, or track users for advertising purposes.
+
+chibi-tts synthesizes speech on the device. Neither the text to be synthesized nor the resulting audio is sent to an external speech synthesis server. If you use the browser's standard voices, how speech is processed and whether network communication occurs depend on the browser, operating system, and provider of the selected voice.
+
+# Connections to External Services
+
+The app may connect to the following external services to provide its functionality.
+
+- Retrieving YouTube captions: YouTube / Google
+- Retrieving the voice catalog, preview audio, and voice models: GitHub Pages
+- Retrieving the LexiBit-Yomi dictionary and model: Hugging Face
+
+When these services are contacted, they may receive and retain IP addresses, access times, request information, and similar data. For example, GitHub Pages states that it logs and stores visitors' IP addresses for security purposes.
+The developer does not use logs held by those services to track individual users' activity or use personal information for advertising. For information about how external services handle and retain data, please refer to their respective privacy policies.
+
+- Google / YouTube: https://policies.google.com/privacy
+- GitHub: https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
+- GitHub Pages data collection: https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection
+- Hugging Face: https://huggingface.co/privacy
+
+# Storage and Deletion of Settings and Other Data
+
+Speech settings, downloaded voice models, dictionaries, and similar data are stored in browser-provided storage or other local storage. Depending on your browser and operating system settings, your settings may be synchronized using the browser's synchronization features.
+You can reset the app's settings or delete stored data using the browser's extension management features. Downloaded voice models and additional dictionaries can also be removed using the relevant management screens. You can disable or uninstall the extension and revoke website access permissions through your browser or operating system settings.
+For deletion of data retained by external services or other privacy-related requests about that data, please contact the service concerned in accordance with its privacy policy.
+
+# Contact and Changes to This Privacy Policy
+
+For inquiries about this app, please use the following GitHub repository. Please do not include personal information in public issues.
+https://github.com/limura/CaptionSpeaker
+
+The developer complies with applicable laws and reviews this policy as appropriate. The latest policy is available at:
+https://raw.githubusercontent.com/limura/CaptionSpeaker/master/PrivacyPolicy.txt
