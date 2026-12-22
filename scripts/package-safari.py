@@ -22,6 +22,13 @@ def safari_manifest(chrome):
     # iOS ではバックグラウンドページを非永続にする。
     manifest["background"] = {"page": "chibiSafariBackground.html", "persistent": False}
     manifest["options_ui"].pop("open_in_tab", None)
+    # Safariは実機確認済みの取得権限を維持する。Chrome資材には追加しない。
+    hosts = manifest.setdefault("host_permissions", [])
+    if "https://limura.github.io/*" not in hosts:
+        hosts.append("https://limura.github.io/*")
+
+    manifest["action"]["default_popup"] = "safariPopup.html"
+    manifest["action"]["default_title"] = "__MSG_SafariPopupTitle__"
     manifest["permissions"] = [item for item in manifest["permissions"] if item != "offscreen"]
     for rule in manifest["content_scripts"]:
         if "contentScript.js" in rule["js"]:
@@ -49,6 +56,7 @@ def package(output, resources_only):
     required = (
         "chibiSafariBackground.html", "chibiSafariBackground.mjs",
         "chibiSafariPlayback.js", "chibiSafariManagementTransport.mjs",
+        "safariPopup.html", "safariPopup.js",
     )
     for name in required:
         if not (SOURCE / name).is_file():
@@ -65,6 +73,8 @@ def package(output, resources_only):
     for path in SOURCE.glob("chibiSafari*"):
         if path.is_file():
             shutil.copyfile(path, resources / path.name)
+    for name in ("safariPopup.html", "safariPopup.js"):
+        shutil.copyfile(SOURCE / name, resources / name)
     # Safari の試聴は設定ページ内で再生し、Chrome の offscreen を呼ばない。
     for relative, target in (
         ("chibiManagementTransport.mjs", "./chibiSafariManagementTransport.mjs"),

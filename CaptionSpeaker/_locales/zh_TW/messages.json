@@ -1,4 +1,8 @@
 {
+  "SafariPopupEnabled": { "message": "朗讀字幕" },
+  "SafariPopupSettings": { "message": "設定" },
+  "SafariPopupError": { "message": "操作失敗，請再試一次。" },
+  "SafariPopupTitle": { "message": "字幕朗讀與設定" },
   "OriginalVideoVolumeUnavailable": { "message": "此裝置無法變更原始影片的音量。" },
   "ChibiEngineLabel": { "message": "朗讀引擎" },
   "ChibiEngineBrowser": { "message": "瀏覽器語音" },

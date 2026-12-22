@@ -1,4 +1,8 @@
 {
+  "SafariPopupEnabled": { "message": "Read captions" },
+  "SafariPopupSettings": { "message": "Settings" },
+  "SafariPopupError": { "message": "Operation failed. Please try again." },
+  "SafariPopupTitle": { "message": "Caption reading and settings" },
   "OriginalVideoVolumeUnavailable": { "message": "This device does not support changing the original video volume." },
   "ChibiEngineLabel": { "message": "Speech engine" },
   "ChibiEngineBrowser": { "message": "Browser voices" },

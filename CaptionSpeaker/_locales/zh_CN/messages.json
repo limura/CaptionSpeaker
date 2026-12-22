@@ -1,4 +1,8 @@
 {
+  "SafariPopupEnabled": { "message": "朗读字幕" },
+  "SafariPopupSettings": { "message": "设置" },
+  "SafariPopupError": { "message": "操作失败，请重试。" },
+  "SafariPopupTitle": { "message": "字幕朗读与设置" },
   "OriginalVideoVolumeUnavailable": { "message": "此设备无法更改原视频的音量。" },
   "ChibiEngineLabel": { "message": "朗读引擎" },
   "ChibiEngineBrowser": { "message": "浏览器语音" },

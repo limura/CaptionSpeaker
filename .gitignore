@@ -8,3 +8,6 @@ CaptionSpeaker.zip
 /.safari-build*/
 
 /.safari-build-next/
+
+__pycache__/
+*.pyc

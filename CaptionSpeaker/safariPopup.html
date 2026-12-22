@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CaptionSpeaker</title>
+<style>
+:root { color-scheme: light dark; font: -apple-system-body; }
+body { margin: 0; padding: 12px; min-width: 190px; max-width: 320px; font: menu; }
+h1 { font-size: 1em; margin: 0 0 6px; }
+label, button { box-sizing: border-box; min-height: 44px; width: 100%; font: inherit; }
+label { display: flex; gap: 16px; align-items: center; justify-content: space-between; }
+input { width: 20px; height: 20px; flex-shrink: 0; }
+button { margin-top: 8px; }
+#Error { margin: 6px 0 0; overflow-wrap: anywhere; }
+#Error:empty { display: none; }
+</style>
+</head>
+<body>
+<h1>CaptionSpeaker</h1>
+<label><span data-i18n="SafariPopupEnabled">Read captions</span><input type="checkbox" id="Enabled" disabled></label>
+<button type="button" id="OpenOptions" data-i18n="SafariPopupSettings">Settings</button>
+<p id="Error" role="alert"></p>
+<script src="safariPopup.js"></script>
+</body>
+</html>

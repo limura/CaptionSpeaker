@@ -1,4 +1,8 @@
 {
+  "SafariPopupEnabled": { "message": "字幕を読み上げる" },
+  "SafariPopupSettings": { "message": "設定" },
+  "SafariPopupError": { "message": "操作できませんでした。もう一度お試しください。" },
+  "SafariPopupTitle": { "message": "字幕読み上げと設定" },
   "OriginalVideoVolumeUnavailable": { "message": "この端末では元動画の音量を変更できません" },
   "ChibiEngineLabel": { "message": "読み上げエンジン" },
   "ChibiEngineBrowser": { "message": "ブラウザー音声" },
